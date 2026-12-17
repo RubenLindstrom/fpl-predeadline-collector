@@ -220,7 +220,10 @@ def main():
     a = ap.parse_args()
     root = Path(a.root).resolve()
     t0 = time.time()
-    L = C["loop"]
+    L = dict(C["loop"])
+    for k in ("window_h", "tick_min", "max_minutes"):  # test overrides (workflow input test_loop)
+        if os.environ.get(f"LOOP_{k.upper()}"):
+            L[k] = float(os.environ[f"LOOP_{k.upper()}"])
     while True:
         h = Pass(root, a.force).run()
         if a.push:

@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       force: {description: 'snapshot every source now (test)', type: boolean, default: false}
+      test_loop: {description: 'test the loop and hand-over (window 72 h, 2 min ticks, stop after 5 min)', type: boolean, default: false}
 permissions:
   contents: write      # heartbeat commit (keeps scheduled workflows enabled)
   actions: write       # start the next run (hand-over)
@@ -35,6 +36,9 @@ jobs:
         id: run
         env:
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          LOOP_WINDOW_H: ${{ inputs.test_loop && '72' || '' }}
+          LOOP_TICK_MIN: ${{ inputs.test_loop && '2' || '' }}
+          LOOP_MAX_MINUTES: ${{ inputs.test_loop && '5' || '' }}
         run: |
           cd _data && git config user.name "predeadline-bot" && git config user.email "predeadline-bot@users.noreply.github.com" && cd ..
           set +e
