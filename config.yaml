@@ -1,0 +1,42 @@
+# Pre-deadline information collector. Runs on GitHub Actions in a loop through the window before every FPL deadline
+# and pushes timestamped snapshots to a private data repository (secret DATA_DEPLOY_KEY). See README.md.
+out_dir: data/raw/predeadline          # <season>/gw<NN>/<source>/<UTC>.csv.gz (+ raw/ for full payloads)
+status_file: data/raw/predeadline/status.json
+user_agent: fpl-xp-research/0.1
+timeout_s: 30
+window_h: 72                           # start collecting this many hours before the deadline
+post_deadline_min: 45                  # one final snapshot up to this long after the deadline (labels/ownership)
+interval_min:                          # minimum minutes between snapshots of a source, by hours to the deadline
+  - [72, 180]                          # 72-24 h: every 3 h
+  - [24, 60]                           # 24-6 h: hourly
+  - [6, 30]                            # 6-2 h: every 30 min
+  - [2, 10]                            # last 2 h: every 10 min
+raw_full_at_h: [48, 24, 6, 1]          # also store the full FPL payload (local only) at the first snapshot below these
+sources:
+  fpl:                                 # free: status, chance, news (+ time), transfers this GW, ownership, price, ep_next
+    enabled: true
+    url: https://fantasy.premierleague.com/api/bootstrap-static/
+    fixtures_url: https://fantasy.premierleague.com/api/fixtures/?event={gw}
+    fields: [id, code, team, element_type, status, chance_of_playing_next_round, chance_of_playing_this_round,
+             news, news_added, now_cost, cost_change_event, selected_by_percent, transfers_in_event,
+             transfers_out_event, form, ep_next, ep_this, minutes, starts, penalties_order,
+             corners_and_indirect_freekicks_order, direct_freekicks_order]
+  ffs:                                 # Fantasy Football Scout team news page (predicted XI, doubts); phase 28 parser
+    enabled: true
+    url: https://www.fantasyfootballscout.co.uk/team-news/   # robots.txt allows; one page per fetch
+    min_interval_min: 60               # be gentle; stored only when the content changed
+  bbc:                                 # BBC Sport football RSS (headlines + summaries: team news, pressers)
+    enabled: true
+    url: https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml
+    min_interval_min: 60
+  odds:                                # The Odds API team markets (free tier): only at these hours before the deadline
+    enabled: true
+    url: https://api.the-odds-api.com/v4/sports/soccer_epl/odds/
+    regions: uk
+    markets: h2h,totals
+    at_h: [48, 24, 6, 1.5]
+    min_remaining: 120                 # keep this many monthly credits for the live chain
+loop:                                  # GitHub Actions: stay alive and collect while the deadline is this close
+  window_h: 30                         # loop only in the last 30 h; earlier, the hourly cron takes single snapshots
+  tick_min: 5                          # check what is due every 5 minutes
+  max_minutes: 340                     # GitHub jobs stop at 6 h: hand over to a new run before that
