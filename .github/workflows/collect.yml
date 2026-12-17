@@ -6,6 +6,8 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      force: {description: 'snapshot every source now (test)', type: boolean, default: false}
 permissions:
   contents: write      # heartbeat commit (keeps scheduled workflows enabled)
   actions: write       # start the next run (hand-over)
@@ -36,7 +38,7 @@ jobs:
         run: |
           cd _data && git config user.name "predeadline-bot" && git config user.email "predeadline-bot@users.noreply.github.com" && cd ..
           set +e
-          python collect.py --root _data --loop --push
+          python collect.py --root _data --loop --push ${{ inputs.force && '--force' || '' }}
           echo "rc=$?" >> "$GITHUB_OUTPUT"
       - name: Hand over to a new run
         if: steps.run.outputs.rc == '3'
