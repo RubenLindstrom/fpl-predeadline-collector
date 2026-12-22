@@ -1,4 +1,4 @@
-"""Pre-deadline information collector (FPL players/news/transfers, predicted XIs, BBC RSS, team odds, scorer odds).
+"""Pre-deadline information collector (FPL players/news/transfers, predicted XIs, BBC RSS, team odds).
 
 Each source decides itself whether a snapshot is due (config.yaml: denser closer to the deadline); every source is
 isolated, one failing source never stops the others. status.json holds the last success/error per source.
@@ -152,45 +152,6 @@ class Pass:
         st["odds_done"][base.name] = sorted(done | set(todo))
         return f"{len(r.json())} events, {st['odds_remaining']} credits left"
 
-    def props(self, boot, base, h, st):
-        """Anytime-scorer odds, one request per match. Matches without quotes are free and retried on the next pass."""
-        pc = C["sources"]["props"]
-        slot = min((x for x in pc["at_h"] if pc["cutoff_min"] / 60 < h <= x), default=None)
-        if slot is None and not self.force:
-            return "not due"
-        key = os.environ.get("THE_ODDS_API_KEY")
-        if not key:
-            return "no API key"
-        done = st.setdefault("props_done", {}).setdefault(base.name, {}).setdefault(str(slot), [])
-        if "all" in done:
-            return "not due"
-        end = min((pd.Timestamp(e["deadline_time"]) for e in boot["events"] if e["id"] == int(base.name[2:]) + 1), default=None)
-        dl = self.now + pd.Timedelta(hours=h)
-        r = get(pc["url"] + "/events", params={"apiKey": key})                              # free
-        left = int(r.headers["x-requests-remaining"])
-        ev = [e for e in r.json() if dl < pd.Timestamp(e["commence_time"]) and (end is None or pd.Timestamp(e["commence_time"]) < end)]
-        todo = [e for e in ev if e["id"] not in done]
-        if slot is None:                                                                    # --force: test with a single match
-            todo = todo[:1]
-        got, cost = [], len(pc["regions"].split(","))
-        for e in todo:
-            if left - cost < pc["min_remaining"]:
-                break
-            try:
-                q = get(f"{pc['url']}/events/{e['id']}/odds", params={"apiKey": key, "regions": pc["regions"], "markets": pc["market"],
-                                                                     "oddsFormat": "decimal"})
-            except requests.RequestException:
-                continue
-            left = int(q.headers.get("x-requests-remaining", left))
-            if q.json().get("bookmakers"):
-                got.append(dict(q.json(), fetched_at=datetime.now(timezone.utc).isoformat()))
-                done.append(e["id"])
-        if got:
-            self.write(base / "props", f"{self.stamp}.json.gz", json.dumps({"slot_h": slot, "events": got}).encode())
-        if slot is not None and ev and all(e["id"] in done for e in ev):
-            done.append("all")
-        return f"{len(got)} of {len(todo)} matches, {left} credits left"
-
     # ---- one pass -> hours to the deadline (None: no upcoming deadline)
     def run(self):
         out = self.root / C["out_dir"]
@@ -220,7 +181,7 @@ class Pass:
             return h
         y = pd.Timestamp(boot["events"][0]["deadline_time"]).year
         base = out / f"{y}-{str(y + 1)[2:]}" / f"gw{gw:02d}"
-        for name in ("fpl", "ffs", "bbc", "odds", "props"):
+        for name in ("fpl", "ffs", "bbc", "odds"):
             if not C["sources"][name]["enabled"]:
                 continue
             try:

@@ -1,7 +1,7 @@
 # fpl-predeadline-collector
 
 Collects public information before every Fantasy Premier League deadline – FPL player status, news and transfer
-counts, predicted line-ups, BBC Sport Premier League headlines and bookmaker team and goalscorer odds – as timestamped snapshots,
+counts, predicted line-ups, BBC Sport Premier League headlines and bookmaker team odds – as timestamped snapshots,
 denser closer to the deadline (`config.yaml`). Runs on GitHub Actions; one run loops through the last 30 hours and
 hands over to a new run before the job time limit. Snapshots are pushed to a private repository; nothing is stored
 here except the code and a daily heartbeat.
