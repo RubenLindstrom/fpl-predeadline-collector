@@ -36,6 +36,14 @@ sources:
     markets: h2h,totals
     at_h: [48, 24, 6, 1.5]
     min_remaining: 120                 # keep this many monthly credits for the live chain
+  props:                               # The Odds API anytime-scorer odds: 1 credit per region and match
+    enabled: true
+    url: https://api.the-odds-api.com/v4/sports/soccer_epl
+    market: player_goal_scorer_anytime
+    regions: us                        # same bookmakers as the provider's history from 2024-25
+    at_h: [24, 3]
+    cutoff_min: 5
+    min_remaining: 230                 # the live odds job stops at 180, so it always has priority
 loop:                                  # GitHub Actions: stay alive and collect while the deadline is this close
   window_h: 30                         # loop only in the last 30 h; earlier, the hourly cron takes single snapshots
   tick_min: 5                          # check what is due every 5 minutes
